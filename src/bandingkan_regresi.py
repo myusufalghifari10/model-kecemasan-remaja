@@ -34,6 +34,7 @@ import json
 import sys
 import warnings
 from itertools import product
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -103,13 +104,20 @@ def cv(x: np.ndarray, y: np.ndarray, bin_: np.ndarray, seed: int = C.RANDOM_SEED
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--features", default=str(C.DATA_FEATURES),
+                   help="path berkas features.parquet")
+    p.add_argument("--cv-json", default=str(C.ROOT / "outputs" / "model" / "cv.json"),
+                   help="path berkas cv.json pembanding")
     p.add_argument("--output", default=str(C.ROOT / "outputs" / "model" / "perbandingan_regresi.json"))
     a = p.parse_args()
     warnings.filterwarnings("ignore", message="The least populated class")
 
-    if not C.DATA_FEATURES.is_file():
-        _fail(f"tidak ada {C.DATA_FEATURES} — jalankan src/build_features.py lebih dulu")
-    df = pd.read_parquet(C.DATA_FEATURES).sort_values("row_id").reset_index(drop=True)
+    features_path = Path(a.features)
+    cv_json_path = Path(a.cv_json)
+    output_path = Path(a.output)
+    if not features_path.is_file():
+        _fail(f"tidak ada {features_path} — jalankan src/build_features.py lebih dulu")
+    df = pd.read_parquet(features_path).sort_values("row_id").reset_index(drop=True)
     df["coping_all"] = df[[f"COPING{i}" for i in range(1, 19)]].mean(axis=1)
     df["dukungan_all"] = df[[f"LINGKUNGAN{i}" for i in range(1, 13)]].mean(axis=1)
     y = df[C.TARGET_CONT].to_numpy(float)
@@ -159,9 +167,10 @@ def main() -> int:
             "in_sample": terbaik["in_sample"],
             "cv": terbaik["cv"],
         },
-        "pembanding_model": json.loads((C.ROOT / "outputs" / "model" / "cv.json").read_text())["mae"],
+        "pembanding_model": json.loads(cv_json_path.read_text())["mae"],
     }
-    with open(a.output, "w") as f:
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(output_path, "w") as f:
         json.dump(hasil, f, indent=2, ensure_ascii=False)
         f.write("\n")
     print(f"\n[bandingkan] dipakai: {terbaik['coping']} + {terbaik['dukungan']}")

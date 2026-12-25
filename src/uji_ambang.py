@@ -21,6 +21,7 @@ Butuh data privat `outputs/model/oof.csv` dan `data/features.parquet`.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -45,11 +46,22 @@ def kategori(v: np.ndarray) -> np.ndarray:
 
 
 def main() -> int:
-    if not C.DATA_FEATURES.exists():
+    ap = argparse.ArgumentParser(
+        description="Verifikasi ambang kategori 4 tingkat pada prediksi out-of-fold."
+    )
+    ap.add_argument("--oof", default=str(TUJUAN.parent / "oof.csv"),
+                    help="path berkas oof.csv")
+    ap.add_argument("--output", default=str(TUJUAN),
+                    help="path berkas keluaran JSON")
+    args = ap.parse_args()
+
+    oof_path = Path(args.oof)
+    output_path = Path(args.output)
+    oof_explicit = oof_path.resolve() != (TUJUAN.parent / "oof.csv").resolve()
+    if not oof_explicit and not oof_path.exists() and not C.DATA_FEATURES.exists():
         print(f"[uji_ambang] tidak ada {C.DATA_FEATURES} — jalankan --mode cv dulu",
               file=sys.stderr)
         return 1
-    oof_path = TUJUAN.parent / "oof.csv"
     if not oof_path.exists():
         print(f"[uji_ambang] tidak ada {oof_path} — jalankan --mode cv dulu",
               file=sys.stderr)
@@ -118,8 +130,8 @@ def main() -> int:
         "catatan": "Ambang tidak dicari dari data ini; kecocokan dengan tabel dokumen "
                    "sebelumnya diperiksa pada skor aktual, bukan pada prediksi.",
     }
-    TUJUAN.parent.mkdir(parents=True, exist_ok=True)
-    TUJUAN.write_text(json.dumps(hasil, indent=2, ensure_ascii=False) + "\n")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(hasil, indent=2, ensure_ascii=False) + "\n")
 
     print(f"[uji_ambang] skema 4 tingkat, ambang {AMBANG}")
     print(f"  n aktual      : {n_aktual} (dokumen: {AKTUAL_DOKUMEN}, "
@@ -130,7 +142,7 @@ def main() -> int:
     print(f"  recall        : {[round(r, 3) if r else None for r in recall]}")
     print(f"  biner >{BINER}: sens {sens:.3f} | spec {spec:.3f} | PPV {ppv:.3f} | "
           f"NPV {npv:.3f} | n positif {int(positif.sum())}")
-    print(f"[uji_ambang] ditulis ke {TUJUAN}")
+    print(f"[uji_ambang] ditulis ke {output_path}")
     return 0
 
 
