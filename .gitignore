@@ -17,9 +17,10 @@ venv/
 # OS
 .DS_Store
 
-# Pixi environment & demo outputs
+# Pixi environment & demo/real reproduction outputs
 .pixi/
 outputs/reproduce_demo/
+outputs/reproduce_real/
 
 # Local generated report PDF
 docs/Laporan-Model-Kecemasan-Remaja.pdf

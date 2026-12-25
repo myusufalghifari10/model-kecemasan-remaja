@@ -19,6 +19,23 @@ _PATHS = CFG["paths"]
 _MODEL = CFG["model"]
 _FEATURES = CFG["features"]
 _SYNTHETIC = CFG["synthetic"]
+_DATASETS = CFG.get("datasets", {})
+
+DATASET = str(CFG.get("dataset", "synthetic"))
+
+
+def dataset_paths(name: str | None = None) -> dict[str, Path]:
+    """Kembalikan path `raw` dan `out_dir` untuk dataset 'synthetic' atau 'real'."""
+    key = DATASET if name is None else str(name)
+    if key not in _DATASETS:
+        valid = ", ".join(sorted(_DATASETS))
+        raise ValueError(f"Dataset tidak dikenal: {key!r} (pilihan: {valid})")
+    entry = _DATASETS[key]
+    return {
+        "raw": ROOT / entry["raw"],
+        "out_dir": ROOT / entry["out_dir"],
+    }
+
 
 DATA_RAW = ROOT / _PATHS["data_raw"]
 DATA_FEATURES = ROOT / _PATHS["data_features"]

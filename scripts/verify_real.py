@@ -287,81 +287,95 @@ def main() -> int:
         action="store_true",
         help="Exit non-zero if private raw data is missing locally.",
     )
+    parser.add_argument(
+        "--compare-only",
+        default=None,
+        help=(
+            "Skip running the pipeline and compare existing outputs inside this "
+            "directory against committed outputs/model/*."
+        ),
+    )
     args = parser.parse_args()
 
-    if not C.DATA_RAW.exists():
-        if args.require_data:
-            print(f"ERROR: private data not found at {C.DATA_RAW}", file=sys.stderr)
+    if args.compare_only:
+        tmp_dir = Path(args.compare_only)
+        if not tmp_dir.is_dir():
+            print(f"ERROR: comparison directory not found: {tmp_dir}", file=sys.stderr)
             return 1
-        print("SKIP: data privat tidak tersedia secara lokal; verify-real hanya untuk pemegang data privat.")
-        return 0
+    else:
+        if not C.DATA_RAW.exists():
+            if args.require_data:
+                print(f"ERROR: private data not found at {C.DATA_RAW}", file=sys.stderr)
+                return 1
+            print("SKIP: data privat tidak tersedia secara lokal; verify-real hanya untuk pemegang data privat.")
+            return 0
 
-    tmp_dir = Path(args.tmp_dir)
-    if tmp_dir.exists():
-        shutil.rmtree(tmp_dir)
-    tmp_dir.mkdir(parents=True, exist_ok=True)
+        tmp_dir = Path(args.tmp_dir)
+        if tmp_dir.exists():
+            shutil.rmtree(tmp_dir)
+        tmp_dir.mkdir(parents=True, exist_ok=True)
 
-    features_path = tmp_dir / "features.parquet"
-    oof_path = tmp_dir / "oof.csv"
-    py = sys.executable
+        features_path = tmp_dir / "features.parquet"
+        oof_path = tmp_dir / "oof.csv"
+        py = sys.executable
 
-    steps = [
-        (
-            "build_features",
-            [py, "src/build_features.py", "--input", str(C.DATA_RAW), "--output", str(features_path)],
-        ),
-        (
-            "train_cv",
-            [py, "src/train.py", "--mode", "cv", "--features", str(features_path), "--out-dir", str(tmp_dir)],
-        ),
-        (
-            "train_final",
-            [
-                py,
-                "src/train.py",
-                "--mode",
-                "final",
-                "--force",
-                "--features",
-                str(features_path),
-                "--out-dir",
-                str(tmp_dir),
-            ],
-        ),
-        (
-            "bandingkan_regresi",
-            [
-                py,
-                "src/bandingkan_regresi.py",
-                "--features",
-                str(features_path),
-                "--cv-json",
-                str(tmp_dir / "cv.json"),
-                "--output",
-                str(tmp_dir / "perbandingan_regresi.json"),
-            ],
-        ),
-        (
-            "uji_ambang",
-            [py, "src/uji_ambang.py", "--oof", str(oof_path), "--output", str(tmp_dir / "uji_ambang.json")],
-        ),
-        (
-            "uji_tambahan",
-            [
-                py,
-                "src/uji_tambahan.py",
-                "--features",
-                str(features_path),
-                "--raw",
-                str(C.DATA_RAW),
-                "--output",
-                str(tmp_dir / "uji_tambahan.json"),
-            ],
-        ),
-    ]
+        steps = [
+            (
+                "build_features",
+                [py, "src/build_features.py", "--input", str(C.DATA_RAW), "--output", str(features_path)],
+            ),
+            (
+                "train_cv",
+                [py, "src/train.py", "--mode", "cv", "--features", str(features_path), "--out-dir", str(tmp_dir)],
+            ),
+            (
+                "train_final",
+                [
+                    py,
+                    "src/train.py",
+                    "--mode",
+                    "final",
+                    "--force",
+                    "--features",
+                    str(features_path),
+                    "--out-dir",
+                    str(tmp_dir),
+                ],
+            ),
+            (
+                "bandingkan_regresi",
+                [
+                    py,
+                    "src/bandingkan_regresi.py",
+                    "--features",
+                    str(features_path),
+                    "--cv-json",
+                    str(tmp_dir / "cv.json"),
+                    "--output",
+                    str(tmp_dir / "perbandingan_regresi.json"),
+                ],
+            ),
+            (
+                "uji_ambang",
+                [py, "src/uji_ambang.py", "--oof", str(oof_path), "--output", str(tmp_dir / "uji_ambang.json")],
+            ),
+            (
+                "uji_tambahan",
+                [
+                    py,
+                    "src/uji_tambahan.py",
+                    "--features",
+                    str(features_path),
+                    "--raw",
+                    str(C.DATA_RAW),
+                    "--output",
+                    str(tmp_dir / "uji_tambahan.json"),
+                ],
+            ),
+        ]
 
-    for label, cmd in steps:
-        _run_step(label, cmd)
+        for label, cmd in steps:
+            _run_step(label, cmd)
 
     any_fail = False
     for name in JSON_FILES:
