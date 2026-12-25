@@ -1,0 +1,67 @@
+# Konfigurasi deklaratif pipeline Model Risiko Kecemasan Remaja
+# Dibaca oleh src/config.py, src/train.py, dan scripts/generate_synthetic.py.
+
+[paths]
+data_raw = "data/raw/INPUT DATA  (1).sav"
+data_features = "data/features.parquet"
+data_split = "data/split_v1.json"
+codebook = "docs/codebook.md"
+
+[model]
+random_seed = 42
+n_splits = 5
+n_repeats = 6
+n_boot = 2000
+n_pop = 306
+pls_components = 1
+weight_cap = 3.0
+objective = "reg:absoluteerror"
+n_jobs = 1
+pemilihan_bag = [7, 10, 16, 19, 23, 25]
+bin_edges = [1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0, 3.25, 3.5]
+kategori_ambang = [1.75, 2.50, 3.25]
+kategori_label = ["Rendah", "Sedang", "Tinggi", "Sangat Tinggi"]
+n_penjelasan = 5
+sha_v1 = "1d5f63efb7d61488"
+
+[features]
+target_cont = "y_kontinu"
+reverse_items = ["SOSIAL3"]
+coping_count = 18
+perilaku_count = 10
+lingkungan_count = 12
+numeric_features = [
+  "f_akademik",
+  "f_keluarga",
+  "f_sosial",
+  "f_ekonomi",
+  "f_digital",
+  "f_masadepan",
+  "f_perilaku_sehat",
+  "f_duk_keluarga",
+  "f_duk_teman",
+  "f_duk_orang_dekat",
+  "f_coping_adaptif",
+  "f_coping_ekspresi",
+  "f_coping_negatif",
+  "d_umur",
+]
+categorical_features = [
+  "d_jenis_kelamin",
+  "d_jurusan",
+  "d_tinggal_grup",
+  "d_status_ortu",
+]
+
+[features.factor_items]
+akademik = ["AKADEMIK1", "AKADEMIK2", "AKADEMIK3"]
+keluarga = ["KELUARGA1", "KELUARGA2", "KELUARGA3"]
+sosial = ["SOSIAL1", "SOSIAL2", "SOSIAL3"]
+ekonomi = ["EKONOMI1", "EKONOMI2", "EKONOMI3"]
+digital = ["DIGITAL1", "DIGITAL2", "DIGITAL3"]
+masadepan = ["MASADEPAN1", "MASADEPAN2", "MASADEPAN3"]
+
+[synthetic]
+seed = 2026
+n_rows = 306
+bin_counts = [10, 30, 55, 65, 45, 45, 28, 13, 9, 6]

@@ -61,29 +61,29 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config as C  # noqa: E402
 
 SEED = C.RANDOM_SEED
-N_SPLITS, N_REPEATS = 5, 6
+N_SPLITS, N_REPEATS = C.N_SPLITS, C.N_REPEATS
 N_FOLD = N_SPLITS * N_REPEATS
-N_BOOT = 2000
-N_POP = 306
+N_BOOT = C.N_BOOT
+N_POP = C.N_POP
 # Enam model untuk inference, dipilih dengan kriteria OUT-OF-FOLD: setiap model hanya
 # dinilai pada 61-62 siswa yang tidak dilihatnya (lipatan validasi berukuran 61 atau 62),
 # lalu MAE itu dibagi rata-rata MAE ulangannya
 # (koreksi tingkat kesulitan lipatan). Kriteria ini tidak memakai skor pada 306 siswa yang
 # menjadi data latih model, jadi bukan pemilihan berdasarkan hafalan.
-#   6 teratas: #8, #11, #17, #20, #24, #26  -> indeks 0-based di bawah
+#   6 teratas: #8, #11, #17, #20, #24, #26  -> indeks 0-based di config.toml
 # Uji bersarang atas aturan pemilihan ini (pilih di separuh siswa buta, nilai di separuh
 # lain, 500 ulangan): MAE 0,2454 vs 0,2485 untuk bag kanonik = -0,0031, menang 383/500.
 # Keuntungannya kecil; estimasi performa untuk siswa baru tetap memakai MAE CV 0,2165.
-PEMILIHAN_BAG = (7, 10, 16, 19, 23, 25)
+PEMILIHAN_BAG = C.PEMILIHAN_BAG
 N_BAG = N_REPEATS
-PLS_COMPONENTS = 1
-# n_jobs DIPAKSA 1. Mesin ini sering memuat llama-server + beberapa proses pi; dengan
+PLS_COMPONENTS = C.PLS_COMPONENTS
+# n_jobs DIPAKSA 1 (diatur di config.toml). Mesin ini sering memuat beberapa proses; dengan
 # n_jobs=-1 satu fit pada 238 baris terukur 242-332 detik karena rebutan thread, sedang
 # dengan 1 thread 0,10 detik. Angka hasil tidak berubah, hanya waktunya.
-N_JOBS = 1
+N_JOBS = C.N_JOBS
 
 SPLIT_JSON = C.DATA_SPLIT
-SHA_V1 = "1d5f63efb7d61488"      # 16 karakter pertama sha256_test_row_id split terkunci
+SHA_V1 = C.SHA_V1      # 16 karakter pertama sha256_test_row_id split terkunci
 
 OUT_DIR = C.ROOT / "outputs" / "model"
 CV_JSON = OUT_DIR / "cv.json"
@@ -100,9 +100,9 @@ PREDIKSI_CSV = OUT_DIR / "prediksi.csv"
 # (a priori) dan tidak mengandung optimisme pemilihan ambang. Konsekuensinya kelas
 # Sangat Tinggi hanya berisi 3 siswa, sehingga kelas itu praktis tidak dapat
 # diprediksi; lihat docs/codebook.md dan laporan bagian keterbatasan.
-KATEGORI_AMBANG = (1.75, 2.50, 3.25)
-KATEGORI_LABEL = ("Rendah", "Sedang", "Tinggi", "Sangat Tinggi")
-N_PENJELASAN = 5      # jumlah fitur teratas yang dilaporkan per siswa
+KATEGORI_AMBANG = C.KATEGORI_AMBANG
+KATEGORI_LABEL = C.KATEGORI_LABEL
+N_PENJELASAN = C.N_PENJELASAN      # jumlah fitur teratas yang dilaporkan per siswa
 
 DISCLOSURE = {
     "cv_populasi": (
@@ -123,6 +123,23 @@ DISCLOSURE = {
 }
 
 
+def _out_paths(out_dir: Path) -> dict[str, Path]:
+    return {
+        "cv_json": out_dir / "cv.json",
+        "oof_csv": out_dir / "oof.csv",
+        "per_bin_csv": out_dir / "per_bin.csv",
+        "produksi_json": out_dir / "produksi.json",
+        "model_joblib": out_dir / "model_bag.joblib",
+    }
+
+
+def _display_path(p: Path) -> str:
+    try:
+        return str(p.relative_to(C.ROOT))
+    except ValueError:
+        return str(p)
+
+
 def _fail(msg: str) -> None:
     raise SystemExit(f"[model] {msg}")
 
@@ -131,9 +148,9 @@ def _fail(msg: str) -> None:
 # Semua helper ada di berkas ini supaya bisa dibaca dan dijalankan tanpa modul lain.
 # Semantiknya tidak diubah; jangan "merapikan" tanpa menguji ulang angka 0,2165.
 
-BIN_EDGES = [1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0, 3.25, 3.5]
-WEIGHT_CAP = 3.0
-OBJECTIVE = "reg:absoluteerror"
+BIN_EDGES = C.BIN_EDGES
+WEIGHT_CAP = C.WEIGHT_CAP
+OBJECTIVE = C.OBJECTIVE
 
 DATA_FEATURES = C.DATA_FEATURES
 FACTOR_COLS = [c for cols in C.FACTOR_ITEMS.values() for c in cols]
@@ -172,12 +189,12 @@ def bobot(y_train: np.ndarray) -> np.ndarray:
     return w / w.mean()
 
 
-def muat_data() -> pd.DataFrame:
+def muat_data(features_path: Path = DATA_FEATURES) -> pd.DataFrame:
     """Baca matriks 76 fitur (306 baris) lalu pastikan row_id 0..305 berurutan."""
-    if not DATA_FEATURES.exists():
-        _fail(f"tidak ada {DATA_FEATURES} — matriks fitur lokal belum ada "
+    if not features_path.exists():
+        _fail(f"tidak ada {features_path} — matriks fitur lokal belum ada "
               "(arsip data, tidak ikut repo)")
-    df = pd.read_parquet(DATA_FEATURES).sort_values("row_id").reset_index(drop=True)
+    df = pd.read_parquet(features_path).sort_values("row_id").reset_index(drop=True)
     if len(df) != 306:
         _fail(f"features.parquet harus 306 baris, ada {len(df)}")
     if list(df["row_id"].astype(int)) != list(range(306)):
@@ -469,7 +486,8 @@ def _per_bin(y: np.ndarray, p: np.ndarray, b: np.ndarray) -> list[dict]:
 
 # ---------------------------------------------------------------- check-split
 
-def run_check_split(df: pd.DataFrame) -> None:
+def run_check_split(df: pd.DataFrame, features_path: Path = DATA_FEATURES,
+                    out_dir: Path = OUT_DIR) -> None:
     """Verifikasi split terkunci; gagal keras bila bergeser."""
     if len(df) != N_POP:
         _fail(f"data harus {N_POP} baris, ada {len(df)}")
@@ -489,7 +507,8 @@ def run_check_split(df: pd.DataFrame) -> None:
 
 # ---------------------------------------------------------------- cv
 
-def run_cv(df: pd.DataFrame, seed: int) -> None:
+def run_cv(df: pd.DataFrame, seed: int, features_path: Path = DATA_FEATURES,
+           out_dir: Path = OUT_DIR) -> None:
     """CV 5x6 di seluruh 306 siswa: estimasi populasi (MAE, R2, tabel per bin)."""
     params = muat_params()
     y = df[C.TARGET_CONT].to_numpy(float)
@@ -536,11 +555,12 @@ def run_cv(df: pd.DataFrame, seed: int) -> None:
         "disclosure": DISCLOSURE,
     }
 
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    paths = _out_paths(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
     pd.DataFrame({"row_id": df["row_id"].astype(int), "y": y, "bin": b,
-                  "pred": pooled}).to_csv(OOF_CSV, index=False)
-    pd.DataFrame(tabel_bin).to_csv(PER_BIN_CSV, index=False)
-    CV_JSON.write_text(json.dumps(ringkas, indent=2), encoding="utf-8")
+                  "pred": pooled}).to_csv(paths["oof_csv"], index=False)
+    pd.DataFrame(tabel_bin).to_csv(paths["per_bin_csv"], index=False)
+    paths["cv_json"].write_text(json.dumps(ringkas, indent=2), encoding="utf-8")
 
     print(f"\n[model] MAE populasi 306 : {mae_model:.4f} "
           f"CI95 [{ringkas['mae_ci95'][0]:.3f}, {ringkas['mae_ci95'][1]:.3f}] | R2 {r2:.4f}")
@@ -553,9 +573,10 @@ def run_cv(df: pd.DataFrame, seed: int) -> None:
 
 # ---------------------------------------------------------------- test (238 -> 68)
 
-def run_test(df: pd.DataFrame, force: bool = False) -> None:
+def run_test(df: pd.DataFrame, force: bool = False,
+             features_path: Path = DATA_FEATURES, out_dir: Path = OUT_DIR) -> None:
     """Satu-satunya tempat model menyentuh 68 siswa test. Menolak jalan dua kali."""
-    lama = sorted(OUT_DIR.glob("test_*.json"))
+    lama = sorted(out_dir.glob("test_*.json"))
     if lama and not force:
         _fail(f"{lama[0].name} sudah ada — evaluasi test hanya boleh sekali; "
               "pakai --force hanya bila run sebelumnya gagal/rusak")
@@ -597,28 +618,33 @@ def run_test(df: pd.DataFrame, force: bool = False) -> None:
         "per_bin": _per_bin(yte, p, bte),
         "disclosure": DISCLOSURE,
     }
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    path = OUT_DIR / f"test_{str(sp['_sha_ids'])[:8]}.json"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / f"test_{str(sp['_sha_ids'])[:8]}.json"
     path.write_text(json.dumps(hasil, indent=2), encoding="utf-8")
 
     print(f"\n[model] TEST 238 -> 68: MAE mentah {mae_raw:.4f} | berbobot populasi {mae_w:.4f}")
     print(f"     R2 {hasil['r2']:.4f}")
-    print(f"     ditulis ke {path.relative_to(C.ROOT)}")
+    print(f"     ditulis ke {_display_path(path)}")
 
 
 # ---------------------------------------------------------------- final (bag di 306)
 
-def run_final(df: pd.DataFrame, force: bool = False) -> None:
-    if MODEL_JOBLIB.exists() and not force:
-        _fail(f"{MODEL_JOBLIB.name} sudah ada — pakai --force hanya bila run sebelumnya "
+def run_final(df: pd.DataFrame, force: bool = False,
+              features_path: Path = DATA_FEATURES, out_dir: Path = OUT_DIR) -> None:
+    paths = _out_paths(out_dir)
+    cv_json = paths["cv_json"]
+    produksi_json = paths["produksi_json"]
+    model_joblib = paths["model_joblib"]
+    if model_joblib.exists() and not force:
+        _fail(f"{model_joblib.name} sudah ada — pakai --force hanya bila run sebelumnya "
               "gagal/rusak")
-    if not CV_JSON.exists():
-        _fail(f"{CV_JSON.name} belum ada — jalankan --mode cv dulu (artefak harus "
+    if not cv_json.exists():
+        _fail(f"{cv_json.name} belum ada — jalankan --mode cv dulu (artefak harus "
               "membawa angka CV yang sah)")
-    cv = json.loads(CV_JSON.read_text(encoding="utf-8"))
+    cv = json.loads(cv_json.read_text(encoding="utf-8"))
     params = muat_params()
     if cv.get("seed") != SEED or cv.get("model", {}).get("parameter") != params:
-        _fail(f"{CV_JSON.name} berasal dari seed/parameter lain — jalankan ulang --mode cv "
+        _fail(f"{cv_json.name} berasal dari seed/parameter lain — jalankan ulang --mode cv "
               "supaya angka CV yang dilaporkan cocok dengan artefak ini")
     y = df[C.TARGET_CONT].to_numpy(float)
     pre = _preprocessor(df)
@@ -641,10 +667,10 @@ def run_final(df: pd.DataFrame, force: bool = False) -> None:
     if not np.isfinite(pred_bag).all():
         _fail("prediksi bag mengandung NaN/inf")
 
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
     # Tulis ke berkas sementara, verifikasi, baru ganti artefak lama: kalau verifikasi gagal,
     # model_bag.joblib yang sudah dipakai tidak tertimpa artefak yang belum diuji.
-    tmp = MODEL_JOBLIB.with_name(MODEL_JOBLIB.name + ".tmp")
+    tmp = model_joblib.with_name(model_joblib.name + ".tmp")
     joblib.dump({"models": models, "preprocessor": pre, "parameter": params,
                  "pls_components": int(PLS_COMPONENTS), "n_bag": int(N_BAG),
                  "seed": int(SEED), "versi": "bag_v1"}, tmp)
@@ -657,14 +683,14 @@ def run_final(df: pd.DataFrame, force: bool = False) -> None:
     if selisih > 1e-9:
         tmp.unlink(missing_ok=True)
         _fail(f"round-trip joblib meleset {selisih:.2e} > 1e-9")
-    tmp.replace(MODEL_JOBLIB)
+    tmp.replace(model_joblib)
 
     hasil = {
         "versi": "produksi_v1",
         "dibuat": datetime.now().isoformat(timespec="seconds"),
         "model": {"nama": "PLS1 + XGB residual", "pls_components": int(PLS_COMPONENTS),
                   "parameter": params, "objective": OBJECTIVE, "n_bag": int(N_BAG)},
-        "artefak": MODEL_JOBLIB.name,
+        "artefak": model_joblib.name,
         "pemilihan_model": {
             "indeks_0based": list(PEMILIHAN_BAG),
             "nomor_1based": [i + 1 for i in PEMILIHAN_BAG],
@@ -698,11 +724,11 @@ def run_final(df: pd.DataFrame, force: bool = False) -> None:
                         "xgboost": xgboost.__version__},
         "disclosure": DISCLOSURE,
     }
-    PRODUKSI_JSON.write_text(json.dumps(hasil, indent=2), encoding="utf-8")
+    produksi_json.write_text(json.dumps(hasil, indent=2), encoding="utf-8")
 
     print(f"\n[model] model produksi: BAG {N_BAG} model, {len(df)} siswa x {x.shape[1]} fitur")
     print(f"     MAE CV (populasi 306) {cv['mae']:.4f} | R2 {cv['r2']:.4f}")
-    print(f"     round-trip joblib {selisih:.1e} | {MODEL_JOBLIB.relative_to(C.ROOT)}")
+    print(f"     round-trip joblib {selisih:.1e} | {_display_path(model_joblib)}")
     print(f"     MAE in-sample artefak {float(np.abs(y - pred_bag).mean()):.4f} "
           f"(bukan estimasi performa — data ini sudah dilihat model)")
 
@@ -964,6 +990,10 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--mode",
                     choices=["check-split", "self-test", "cv", "test", "final", "predict"],
                     help="mode yang dijalankan; tanpa --mode hanya menampilkan bantuan")
+    ap.add_argument("--features", type=Path, default=DATA_FEATURES,
+                    help="path berkas features.parquet (default data/features.parquet)")
+    ap.add_argument("--out-dir", type=Path, default=OUT_DIR,
+                    help="direktori keluaran artefak CV/test/final (default outputs/model)")
     ap.add_argument("--seed", type=int, default=SEED,
                     help=f"seed RepeatedStratifiedKFold untuk --mode cv (default {SEED})")
     ap.add_argument("--input", type=Path,
@@ -995,15 +1025,15 @@ def main(argv: list[str] | None = None) -> None:
         run_predict(args.input, args.output, top=args.top)
         return
 
-    df = muat_data()
+    df = muat_data(args.features)
     if args.mode == "check-split":
-        run_check_split(df)
+        run_check_split(df, features_path=args.features, out_dir=args.out_dir)
     elif args.mode == "cv":
-        run_cv(df, args.seed)
+        run_cv(df, args.seed, features_path=args.features, out_dir=args.out_dir)
     elif args.mode == "test":
-        run_test(df, force=args.force)
+        run_test(df, force=args.force, features_path=args.features, out_dir=args.out_dir)
     elif args.mode == "final":
-        run_final(df, force=args.force)
+        run_final(df, force=args.force, features_path=args.features, out_dir=args.out_dir)
 
 
 if __name__ == "__main__":

@@ -20,7 +20,7 @@ materi peneliti yang tidak diterbitkan; angka yang dikutip darinya dicatat di
 
 Dua tahap, keduanya dilatih **di dalam lipatan** pada data latih lipatan saja:
 
-1. **Tulang punggung linier** — `StandardScaler` + `PLSRegression(n_components=1)`.
+1. **Tulang punggung linier**: `StandardScaler` + `PLSRegression(n_components=1)`.
    Satu komponen PLS adalah arah yang memaksimalkan kovarians dengan y: poros "distres
    umum" yang stabil pada 88 fitur Likert yang saling berkorelasi. Dengan begitu pohon
    hanya perlu mempelajari simpangannya, bukan memprediksi y dari nol.
@@ -43,7 +43,7 @@ di ekor), tabel silang kategori, dan rincian per kategori (n, tepat, recall, MAE
 dengan konvensi `y − pred` seperti tabel per bin). Metrik lain tidak dipersistenkan.
 
 Artefak yang dipakai untuk inference adalah bag 6 model di `model_bag.joblib`. Pada 306
-siswa yang sudah dilihatnya, MAE-nya **0,1288** (R² 0,8502) — angka ini ikut dicatat di
+siswa yang sudah dilihatnya, MAE-nya **0,1288** (R² 0,8502): angka ini ikut dicatat di
 `produksi.json` hanya sebagai penanda artefak, **bukan** performa. Harapan performa untuk
 siswa baru tetap **0,2165**, karena pada CV setiap prediksi selalu berasal dari 6 model
 yang belum pernah melihat siswa itu.
@@ -51,7 +51,7 @@ yang belum pernah melihat siswa itu.
 Sebagai pembanding, analisis regresi berganda sebelumnya (9 faktor) mencapai R² 0,398 secara
 in-sample. Angka itu tidak bisa direproduksi dari data ini (16 kombinasi skor coping/dukungan
 yang wajar memberi R² in-sample 0,473–0,566), jadi yang dihitung ulang adalah regresi 9 faktor
-yang sama dengan protokol yang sama: MAE CV **0,2469**, R² CV **0,534** — lihat
+yang sama dengan protokol yang sama: MAE CV **0,2469**, R² CV **0,534**; lihat
 `src/bandingkan_regresi.py` dan `outputs/model/perbandingan_regresi.json`. Varian terbaik itu
 dipilih dari 16 kandidat pada lipatan yang sama, jadi keuntungannya ada di pihak regresi.
 
@@ -61,10 +61,10 @@ berisiko tinggi.
 
 ## 30 model untuk mengukur, 6 model untuk produksi
 
-- **Pengukuran** — CV 5 lipat × 6 ulangan = 30 model. Setiap siswa diprediksi oleh 6 model
+- **Pengukuran**: CV 5 lipat × 6 ulangan = 30 model. Setiap siswa diprediksi oleh 6 model
   yang tidak pernah melihatnya; 1.836 prediksi dirata-ratakan menjadi 306 prediksi. Dari
   sinilah angka 0,2165 berasal.
-- **Produksi** — 6 model: **#8, #11, #17, #20, #24, #26**. Dipilih dengan kriteria
+- **Produksi**: 6 model: **#8, #11, #17, #20, #24, #26**. Dipilih dengan kriteria
   out-of-fold: tiap model dinilai hanya pada 61–62 siswa yang tidak dilihatnya, lalu MAE itu
   dibagi rata-rata MAE ulangannya untuk meredam tingkat kesulitan lipatan. Kriteria ini
   tidak memakai skor pada 306 siswa yang menjadi data latih model, jadi bukan pemilihan
@@ -74,7 +74,7 @@ berisiko tinggi.
   kanonik, menang 383/500). Skrip uji itu tidak disertakan,
   jadi kedua angka tersebut tidak dapat dihitung ulang dari repo. Estimasi performa untuk
   siswa baru tetap 0,2165.
-  Dua catatan jujur: (a) komposisinya bukan "satu model per ulangan" — model #8/#11/#17/
+  Dua catatan jujur: (a) komposisinya bukan "satu model per ulangan": model #8/#11/#17/
   #20/#24/#26 berasal dari ulangan 1,2,3,3,4,5, jadi dua model dari ulangan 3 dan tidak ada
   dari ulangan 0; masing-masing tetap dilatih pada 244 atau 245 dari 306 siswa (4/5).
   (b) Kriterianya memakai prediksi out-of-fold di seluruh 306 siswa, protokol yang sama
@@ -84,9 +84,9 @@ berisiko tinggi.
 
 `--mode predict` mengeluarkan tiga hal sekaligus, tanpa opsi tambahan:
 
-1. **skor** — taksiran skor kecemasan (skala 1–4), rata-rata bag 6 model;
-2. **kategori** — Rendah / Sedang / Tinggi / Sangat Tinggi;
-3. **fitur_1..n + kontribusi_1..n** — fitur yang paling mendorong skor itu (default 5).
+1. **skor**: taksiran skor kecemasan (skala 1–4), rata-rata bag 6 model;
+2. **kategori**: Rendah / Sedang / Tinggi / Sangat Tinggi;
+3. **fitur_1..n + kontribusi_1..n**: fitur yang paling mendorong skor itu (default 5).
 
 Skema kategori: empat tingkat, tiga ambang, sama dengan dokumen analisis sebelumnya.
 
@@ -155,13 +155,93 @@ docs/Laporan-Model-Kecemasan-Remaja.docx   laporan teknis (20 halaman) untuk pem
 requirements.txt        versi paket dipatok (termasuk pyreadstat untuk membaca .sav)
 ```
 
-Tidak ikut repo — berisi jawaban per siswa atau data mentah: `data/raw/`,
+Tidak ikut repo (berisi jawaban per siswa atau data mentah): `data/raw/`,
 `data/features.parquet`, `outputs/model/oof.csv`, `outputs/model/prediksi*.csv`. Karena data
-mentah dan matriks fiturnya tidak ikut, `--mode cv`, `--mode test`, dan `--mode final` hanya
-bisa dijalankan oleh yang punya `data/raw/INPUT DATA  (1).sav`; dari situ
+mentah dan matriks fiturnya tidak ikut, `--mode cv`, `--mode test`, dan `--mode final` pada
+data asli hanya bisa dijalankan secara lokal oleh pemilik data yang memiliki `data/raw/*.sav`; dari situ
 `python src/build_features.py` membangun ulang matriks fiturnya. `--mode predict` tetap jalan
 dari hasil clone karena artefak model sudah ikut repo. sha256 berkas privat dicatat di
 `manifest.json`, jadi pemilik data bisa mencocokkan berkas yang dipakai di sini.
+
+## Reproduksibilitas dengan Pixi
+
+Lingkungan terpin (Python 3.14, Quarto, Matplotlib, dan 8 pustaka numerik/ML dari `conda-forge`)
+didefinisikan di `pixi.toml` dan dikunci di `pixi.lock` untuk `linux-64`, `osx-arm64`, `osx-64`,
+dan `win-64`. Seluruh parameter pipeline (seed, jumlah lipatan CV, ambang kategori, bobot bin,
+daftar fitur, dan ukuran data sintetis) diatur secara deklaratif di `config.toml`, dan checksum
+SHA-256 data mentah serta split terkunci dicatat di `metadata/checksums.sha256`.
+
+```bash
+pixi install --locked       # pasang lingkungan sesuai pixi.lock
+pixi run self-test          # uji fungsi murni model
+pixi run manifest-check     # cocokkan sha256 berkas publik dengan manifest.json
+pixi run reproduce          # jalankan pipeline penuh pada data sintetis + render laporan Quarto
+pixi run clean-demo         # hapus artefak sementara outputs/reproduce_demo/
+pixi run lint-citation      # validasi metadata CITATION.cff
+pixi run verify-real        # khusus lokal pemilik data: verifikasi ekivalensi data asli di /tmp
+```
+
+### Hardware dan Waktu Eksekusi (Hardware Requirements)
+
+Pipeline ini tidak memerlukan GPU. Spesifikasi minimum hardware: CPU 2 core, RAM 4 GB, dan
+ruang disk sekitar 2 GB untuk lingkungan Pixi. Pada laptop atau runner GitHub Actions standar
+(`ubuntu-latest`), `pixi run reproduce` selesai dalam sekitar 25 sampai 45 detik setelah
+lingkungan terpasang.
+
+### Keluaran yang Diharapkan (Expected Outputs)
+
+Perintah `pixi run reproduce` menjalankan seluruh alur secara bersih dari awal (data sintetis,
+ekstraksi fitur, CV 5x6, bag produksi, perbandingan 16 varian regresi, verifikasi ambang, uji
+tambahan, dan render laporan literate Quarto `reports/report.qmd`) ke direktori ter-gitignore
+`outputs/reproduce_demo/`:
+
+- `outputs/reproduce_demo/synthetic_raw.sav` (dataset sintetis berbentuk `(306, 87)`)
+- `outputs/reproduce_demo/features.parquet` (matriks fitur 79 kolom)
+- `outputs/reproduce_demo/cv.json`, `oof.csv`, `per_bin.csv`
+- `outputs/reproduce_demo/produksi.json`, `model_bag.joblib`
+- `outputs/reproduce_demo/perbandingan_regresi.json`, `uji_ambang.json`, `uji_tambahan.json`
+- `outputs/reproduce_demo/report.html` (laporan HTML mandiri dari `reports/report.qmd` dengan tabel, grafik ber-caption dan alt text, serta versi perangkat lunak)
+
+Berkas di `outputs/model/` disimpan sebagai ringkasan agregat beku dan artefak inferensi dari
+data asli privat (yang tidak dapat dibagikan), sedangkan seluruh hasil eksekusi reproduksi
+publik ditulis ke `outputs/reproduce_demo/` sehingga `git status` tetap bersih.
+
+Catatan penting tentang reproduksi publik:
+
+- Jalur reproduksi publik satu-satunya adalah data dummy sintetis dari
+  `scripts/generate_synthetic.py` (dipanggil oleh `pixi run reproduce`).
+- Data sintetis tersebut **hanya** memverifikasi eksekusi pipeline komputasional dan
+  penanganan skema kolom, **bukan** mereproduksi angka empiris data asli yang dilaporkan
+  di `outputs/model/*.json` atau `outputs/model/per_bin.csv`.
+- `pixi run verify-real` bersifat lokal saja: apabila berkas privat di `data/raw/*.sav`
+  tidak tersedia, perintah ini keluar dengan pesan skip tanpa mengubah `outputs/model/*`.
+  Pada build `conda-forge` (Pixi), perbedaan OpenBLAS/GCC terhadap wheel PyPI asal
+  menghasilkan selisih floating-point kecil (`|delta MAE| ~ 0,00013`, OLS `<= 1e-14`),
+  sedangkan eksekusi di lingkungan `.venv` asal (`.venv/bin/python scripts/verify_real.py --mode exact`)
+  memverifikasi drift tepat `0.0` pada seluruh artefak.
+
+## Ketersediaan Data (Data Availability Statement)
+
+Data survei mentah (`data/raw/*.sav`), matriks fitur turunan (`data/features.parquet`), dan
+prediksi out-of-fold tingkat responden (`outputs/model/oof.csv`) merupakan catatan privat
+klien/partisipan yang **tidak** didistribusikan dalam repositori ini (sidik jari SHA-256
+tercatat di `metadata/checksums.sha256` dan `outputs/model/manifest.json`). Karena alasan
+kerahasiaan klien dan privasi responden, **tidak** tersedia jalur permintaan akses data
+publik (no public data-request route) untuk repositori ini.
+
+## Sitasi (How to Cite)
+
+Apabila Anda menggunakan kode atau pipeline ini, silakan kutip (cite) memakai metadata di
+`CITATION.cff`:
+
+> Alghifari, M. Y. (2026). *Model Prediksi Tingkat Kecemasan Remaja (SMK)* (v1.0.0).
+> GitHub: https://github.com/myusufalghifari10/model-kecemasan-remaja
+
+## Lisensi (License)
+
+- **Kode sumber**: **MIT License** (lihat berkas `LICENSE`, Copyright (c) 2026 Muhammad Yusuf Alghifari).
+- **Teks dan dokumentasi** (`README.md`, `docs/codebook.md`, `reports/report.qmd`): **CC-BY-4.0** (Creative Commons Attribution 4.0 International).
+- **Data survei privat**: **All rights reserved / restricted** (tidak didistribusikan dalam repositori ini dan tidak tercakup oleh lisensi MIT maupun CC-BY-4.0).
 
 ## Menjalankan
 
@@ -226,7 +306,7 @@ self-test` dan `--mode predict` pada CSV sendiri. Yang tidak bisa: menghitung ul
   y-nya) yang sengaja tidak dihapus agar N tetap 306. Pada 10 dari 30 model CV, satu kembar
   ada di data latih dan satunya di data uji, sehingga MAE CV sedikit optimistis: tanpa kedua
   baris itu MAE menjadi **0,2179** (batas atas, bukan hasil retrain).
-- Urutan kolom pada berkas input **tidak** berpengaruh — kolom dipilih berdasarkan nama.
+- Urutan kolom pada berkas input **tidak** berpengaruh; kolom dipilih berdasarkan nama.
   Yang berpengaruh: nama kolom, skala nilai, dan level kategori. Level kategori di luar data
   latih sekarang ditolak dengan pesan, tidak lagi berubah menjadi dummy nol secara senyap.
 - Tabel per bin (lebar 0,25) dan tabel kategori (empat tingkat) memakai batas yang tidak
