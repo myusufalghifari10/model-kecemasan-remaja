@@ -32,40 +32,40 @@
   },
   "berkas": {
     "src/train.py": {
-      "sha256": "f97b4ed9975587b531b3e8acbe988ec31246cd8777618168db8ec246b7d3d340",
-      "byte": 46244
+      "sha256": "fffcaabf2b08c03e55200d917e362615d54362eaf1902e2721d500df53a1b4f7",
+      "byte": 47723
     },
     "src/config.py": {
-      "sha256": "70b20de60645278bdfd563823d65e02a174af2eb8af2be8df52080ec9c9ff8b1",
-      "byte": 2173
+      "sha256": "730f73ab2d88172290e31664e4516e1718e1020bc08c190745605d45752a434b",
+      "byte": 2420
     },
     "src/build_features.py": {
-      "sha256": "b047190405aabc4dadfba0536059d482dea49a53980140ebc162c758b4ae4b6f",
-      "byte": 8283
+      "sha256": "47833d9c3aa3e87f60e63d82f4ced64a387e009434ddaf916a0c19615ff0b543",
+      "byte": 8466
     },
     "src/bandingkan_regresi.py": {
-      "sha256": "f834f5ce011273363cf1dae3af2e530a8e36b6fa8a04c0cf5572218857cf61a9",
-      "byte": 7664
+      "sha256": "f6cf21adc677c2b02bb8ec9198f53c9b4df247767759e60651882af3dce42301",
+      "byte": 8083
     },
     "src/buat_manifest.py": {
       "sha256": "7e50ed2640ac0c322cc5500282ec57e68d2dc53634225aab872a826febf68f75",
       "byte": 5360
     },
     "src/uji_ambang.py": {
-      "sha256": "6f352e238c097c8f331b1c2b69788ec20c6c5380c23eb4f43b6bfa82dc02080c",
-      "byte": 5798
+      "sha256": "ab2c83de4cc3299a8ec49fb5b90e92e3394a6618bf26909614e125988063cf3c",
+      "byte": 6358
     },
     "src/uji_tambahan.py": {
-      "sha256": "fb781ab8c4162775460f40f501f0c4a90ba92b7eac3a19c21002003c42f792c5",
-      "byte": 13809
+      "sha256": "2f58b940c4ee45159c0d2e47ab998d48e2e40fe8d8ca0de1a8d864c1e6a84a68",
+      "byte": 14444
     },
     "requirements.txt": {
       "sha256": "b37165828f32dc8e43082f9dcec6c35e0804473d875f28c560d99ff7c0c910ef",
       "byte": 203
     },
     "README.md": {
-      "sha256": "81d41ea6e2619b3590cc45b2b96395753727bb1eb92447623d75d26e0839f372",
-      "byte": 14797
+      "sha256": "743ea29650009244c15f8a667c1261a63a1005d2837be9d9fc9dfb2966bc4938",
+      "byte": 19578
     },
     "docs/codebook.md": {
       "sha256": "9d6000c28cf67d1e53b867efb988f3800f1bccf17e5851c239743ac23162d0e7",
