@@ -1,0 +1,274 @@
+---
+title: "Model Risiko Kecemasan Remaja (SMK): Laporan Reproduksi Komputasional"
+subtitle: "Pipeline PLS1 + XGBoost Residual pada Data Sintetis Berbentuk Identik"
+author: "Muhammad Yusuf Alghifari"
+date: today
+format:
+  html:
+    embed-resources: true
+    toc: true
+    code-fold: true
+    code-tools: true
+execute:
+  echo: false
+  warning: false
+jupyter: python3
+---
+
+## Tujuan dan Privasi Data
+
+Laporan ini mendokumentasikan hasil eksekusi penuh pipeline prediksi skor kecemasan
+remaja (siswa SMK) dari 76 variabel dasar (58 item Likert mentah, 13 skor faktor,
+umur, dan 4 variabel demografi; total 88 fitur setelah *one-hot encoding*) dengan
+target kontinu `y_kontinu` (rata-rata 20 item kecemasan skala 1 sampai 4).
+
+Data survei mentah responden (`data/raw/INPUT DATA  (1).sav`, 306 siswa) bersifat
+privat demi kerahasiaan klien dan privasi partisipan sehingga tidak disertakan
+dalam repositori publik. Untuk menjamin reproduksibilitas penuh dari *clean clone*,
+seluruh angka, tabel, dan grafik pada laporan ini dihitung ulang saat render dari
+dataset sintetis deterministik yang dibangkitkan oleh `scripts/generate_synthetic.py`
+dengan struktur kolom dan ukuran sampel identik `(306, 87)` tanpa membaca berkas
+privat apa pun. Sebagai rujukan, ringkasan agregat beku dari data asli tetap
+disajikan terpisah dengan label jelas.
+
+```{python}
+#| label: setup
+import json
+import os
+import platform
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+import joblib
+import matplotlib
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import pyarrow
+import pyreadstat
+import scipy
+import sklearn
+import xgboost
+
+ROOT = Path.cwd().resolve()
+if not (ROOT / "config.toml").is_file():
+    ROOT = ROOT.parent
+
+CFG = tomllib.loads((ROOT / "config.toml").read_text())
+DEMO_DIR = ROOT / "outputs" / "reproduce_demo"
+REAL_DIR = ROOT / "outputs" / "model"
+
+demo_cv = json.loads((DEMO_DIR / "cv.json").read_text())
+demo_prod = json.loads((DEMO_DIR / "produksi.json").read_text())
+demo_reg = json.loads((DEMO_DIR / "perbandingan_regresi.json").read_text())
+demo_ambang = json.loads((DEMO_DIR / "uji_ambang.json").read_text())
+demo_tambahan = json.loads((DEMO_DIR / "uji_tambahan.json").read_text())
+demo_per_bin = pd.read_csv(DEMO_DIR / "per_bin.csv")
+
+real_cv = json.loads((REAL_DIR / "cv.json").read_text())
+real_reg = json.loads((REAL_DIR / "perbandingan_regresi.json").read_text())
+
+n_rows = demo_cv["n_baris"]
+n_splits = CFG["model"]["n_splits"]
+n_repeats = CFG["model"]["n_repeats"]
+syn_seed = CFG["synthetic"]["seed"]
+model_seed = CFG["model"]["random_seed"]
+```
+
+## Konfigurasi Pipeline
+
+Seluruh parameter model dan pembangkitan data dikelola secara deklaratif di
+`config.toml`:
+
+- Ukuran sampel sintetis: `{python} n_rows` baris (seed sintetis `{python} syn_seed`).
+- Validasi silang: *Repeated Stratified K-Fold* `{python} n_splits` lipatan x `{python} n_repeats` ulangan (`{python} n_splits * n_repeats` model, seed `{python} model_seed`).
+- Tulang punggung linier: `PLSRegression(n_components={python} CFG["model"]["pls_components"])`, dilanjutkan `XGBoost` pada residual dengan `objective = "{python} CFG["model"]["objective"]"` dan batas bobot bin `{python} CFG["model"]["weight_cap"]`.
+- Ambang 4 kategori kecemasan: `{python} ", ".join(f"{x:.2f}" for x in CFG["model"]["kategori_ambang"])` untuk label `{python} ", ".join(CFG["model"]["kategori_label"])`.
+
+## Ringkasan Kinerja Model
+
+Pada eksekusi reproduksi sintetis saat ini, model PLS1 + XGBoost menghasilkan
+MAE CV sebesar `{python} f"{demo_cv['mae']:.4f}"` (CI95
+`{python} f"[{demo_cv['mae_ci95'][0]:.4f}, {demo_cv['mae_ci95'][1]:.4f}]"`),
+$R^2$ CV sebesar `{python} f"{demo_cv['r2']:.4f}"`, akurasi 4 kategori sebesar
+`{python} f"{demo_cv['kategori']['akurasi'] * 100:.1f}%"`, dan QWK sebesar
+`{python} f"{demo_cv['kategori']['qwk']:.4f}"`. Sebagai pembanding pada protokol
+CV yang sama, varian terbaik regresi linier 9 faktor menghasilkan MAE CV
+`{python} f"{demo_reg['dipakai']['cv']['mae']:.4f}"` ($R^2$ CV
+`{python} f"{demo_reg['dipakai']['cv']['r2']:.4f}"`), sedangkan baseline tebak
+rata-rata menghasilkan MAE `{python} f"{demo_tambahan['tebak_rata2']['mae']:.4f}"`.
+
+```{python}
+#| label: tbl-summary
+#| tbl-cap: "Ringkasan metrik validasi silang (CV 5x6) yang dihitung ulang pada data sintetis saat render, dibandingkan dengan ringkasan agregat beku dari data asli privat."
+summary_df = pd.DataFrame(
+    [
+        {
+            "Sumber": "Reproduksi sintetis (dihitung saat render)",
+            "Model": "PLS1 + XGBoost residual",
+            "MAE CV": round(demo_cv["mae"], 4),
+            "R2 CV": round(demo_cv["r2"], 4),
+            "Akurasi Kategori (%)": round(demo_cv["kategori"]["akurasi"] * 100, 1),
+            "QWK": round(demo_cv["kategori"]["qwk"], 4),
+        },
+        {
+            "Sumber": "Reproduksi sintetis (dihitung saat render)",
+            "Model": "Regresi 9 faktor terbaik (CV)",
+            "MAE CV": round(demo_reg["dipakai"]["cv"]["mae"], 4),
+            "R2 CV": round(demo_reg["dipakai"]["cv"]["r2"], 4),
+            "Akurasi Kategori (%)": np.nan,
+            "QWK": np.nan,
+        },
+        {
+            "Sumber": "Rujukan beku data asli privat (outputs/model/)",
+            "Model": "PLS1 + XGBoost residual",
+            "MAE CV": round(real_cv["mae"], 4),
+            "R2 CV": round(real_cv["r2"], 4),
+            "Akurasi Kategori (%)": round(real_cv["kategori"]["akurasi"] * 100, 1),
+            "QWK": round(real_cv["kategori"]["qwk"], 4),
+        },
+        {
+            "Sumber": "Rujukan beku data asli privat (outputs/model/)",
+            "Model": "Regresi 9 faktor terbaik (CV)",
+            "MAE CV": round(real_reg["dipakai"]["cv"]["mae"], 4),
+            "R2 CV": round(real_reg["dipakai"]["cv"]["r2"], 4),
+            "Akurasi Kategori (%)": np.nan,
+            "QWK": np.nan,
+        },
+    ]
+)
+summary_df
+```
+
+## Diagnostik Error per Bin dan Kategori
+
+@fig-per-bin menampilkan sebaran MAE dan bias (`y - pred`) di 10 bin skor
+kecemasan pada eksekusi data sintetis. Pola ini memudahkan pemeriksaan apakah
+error terkonsentrasi pada ekor skor rendah atau tinggi.
+
+```{python}
+#| label: fig-per-bin
+#| fig-cap: "MAE dan bias (y dikurangi prediksi) per bin skor kecemasan pada validasi silang 5x6 data sintetis. Batang menunjukkan MAE tiap bin dan garis putus-putus menunjukkan bias rata-rata."
+#| fig-alt: "Diagram batang dan garis yang menampilkan MAE dan bias rata-rata pada 10 bin skor kecemasan dari bin 1 hingga bin 10. Sumbu horizontal adalah nomor bin dengan jumlah sampel n, sumbu vertikal adalah nilai error pada skala 1 sampai 4. Batang biru menggambarkan MAE per bin dan garis jingga putus-putus menggambarkan bias y dikurangi prediksi beserta garis nol horizontal."
+fig, ax = plt.subplots(figsize=(8, 4.4))
+x = np.arange(len(demo_per_bin))
+labels = [f"Bin {int(r.bin)}\n(n={int(r.n)})" for r in demo_per_bin.itertuples()]
+
+ax.bar(x, demo_per_bin["mae"], width=0.58, color="#2a78d6", alpha=0.85, label="MAE")
+ax.plot(
+    x,
+    demo_per_bin["bias"],
+    color="#eb6834",
+    marker="o",
+    linestyle="--",
+    linewidth=1.8,
+    label="Bias (y - pred)",
+)
+ax.axhline(0.0, color="#444444", linewidth=0.9, linestyle=":")
+ax.set_xticks(x)
+ax.set_xticklabels(labels, fontsize=8)
+ax.set_ylabel("Error pada skala skor (1-4)")
+ax.set_title("Diagnostik MAE dan Bias per Bin (Data Sintetis, CV 5x6)")
+ax.grid(axis="y", alpha=0.3)
+ax.legend(frameon=False)
+fig.tight_layout()
+plt.show()
+```
+
+Rincian klasifikasi 4 tingkat kecemasan dari `uji_ambang.json` pada data sintetis
+ditunjukkan pada @tbl-kategori.
+
+```{python}
+#| label: tbl-kategori
+#| tbl-cap: "Distribusi aktual, distribusi prediksi, dan recall per kategori kecemasan pada data sintetis (ambang tetap 1,75 / 2,50 / 3,25)."
+kat_labels = list(CFG["model"]["kategori_label"])
+n_akt = demo_ambang["n_aktual"]
+n_pred = demo_ambang["n_prediksi"]
+recalls = [row["recall"] for row in demo_ambang["per_kategori"]]
+maes = [row["mae"] for row in demo_ambang["per_kategori"]]
+kat_df = pd.DataFrame(
+    {
+        "Kategori": kat_labels,
+        "n Aktual": n_akt,
+        "n Prediksi": n_pred,
+        "Recall": [round(float(r), 3) if r is not None else np.nan for r in recalls],
+        "MAE": [round(float(m), 4) if m is not None else np.nan for m in maes],
+    }
+)
+kat_df
+```
+
+## Perbandingan dengan 16 Varian Regresi 9 Faktor
+
+@fig-regresi membandingkan MAE CV dari seluruh 16 kombinasi subskala coping dan
+dukungan lingkungan pada regresi linier 9 faktor terhadap MAE CV model utama
+PLS1 + XGBoost pada lipatan yang sama.
+
+```{python}
+#| label: fig-regresi
+#| fig-cap: "Perbandingan MAE CV 16 varian regresi linier 9 faktor terhadap model PLS1 + XGBoost residual pada data sintetis."
+#| fig-alt: "Diagram batang horizontal yang membandingkan MAE CV dari 16 varian regresi 9 faktor yang diurutkan dari terkecil ke terbesar, disertai garis vertikal putus-putus yang menandai MAE CV model PLS1 + XGBoost residual."
+kandidat = demo_reg["kandidat"]
+reg_rows = [
+    {
+        "varian": f"{k['coping'].split(' (')[0]} + {k['dukungan'].split(' (')[0]}",
+        "mae_cv": k["cv"]["mae"],
+    }
+    for k in kandidat
+]
+reg_df = pd.DataFrame(reg_rows).sort_values("mae_cv", ascending=True)
+
+fig, ax = plt.subplots(figsize=(8.2, 5.2))
+ax.barh(reg_df["varian"], reg_df["mae_cv"], color="#5c7cfa", alpha=0.85)
+ax.axvline(
+    demo_cv["mae"],
+    color="#d9480f",
+    linestyle="--",
+    linewidth=2.0,
+    label=f"PLS1 + XGBoost (MAE = {demo_cv['mae']:.4f})",
+)
+ax.invert_yaxis()
+ax.set_xlabel("MAE CV 5x6 (lebih kecil lebih baik)")
+ax.set_title("Perbandingan 16 Varian Regresi 9 Faktor vs PLS1 + XGBoost (Data Sintetis)")
+ax.grid(axis="x", alpha=0.3)
+ax.legend(frameon=False, loc="lower right")
+fig.tight_layout()
+plt.show()
+```
+
+## Lingkungan dan Versi Perangkat Lunak
+
+Tabel berikut merekam versi perangkat lunak aktual yang digunakan saat laporan
+ini dirender (@tbl-versions).
+
+```{python}
+#| label: tbl-versions
+#| tbl-cap: "Versi perangkat lunak dan platform yang digunakan saat laporan dirender."
+quarto_ver = os.environ.get("MKR_QUARTO_VERSION", "")
+if not quarto_ver:
+    try:
+        quarto_ver = subprocess.check_output(["quarto", "--version"], text=True).strip()
+    except Exception:
+        quarto_ver = "unknown"
+
+versions_df = pd.DataFrame(
+    [
+        ("Platform", f"{platform.system()} {platform.machine()}"),
+        ("Python", sys.version.split()[0]),
+        ("Quarto", quarto_ver),
+        ("numpy", np.__version__),
+        ("pandas", pd.__version__),
+        ("scikit-learn", sklearn.__version__),
+        ("xgboost", xgboost.__version__),
+        ("scipy", scipy.__version__),
+        ("pyarrow", pyarrow.__version__),
+        ("pyreadstat", pyreadstat.__version__),
+        ("joblib", joblib.__version__),
+        ("matplotlib", matplotlib.__version__),
+    ],
+    columns=["Komponen", "Versi"],
+)
+versions_df
+```

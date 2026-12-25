@@ -1,0 +1,6 @@
+# SHA-256 checksums for raw survey data (private, not committed) and locked split
+# Verify locally (for data owners with data/raw/ present):
+#   sha256sum -c metadata/checksums.sha256
+385f9463c4ee49774dd62f76c9ba2798440951c0b4b1d55180b6a506a8f619f1  data/raw/INPUT DATA  (1).sav
+5b2259bc23029b62058e1ebd1c45c1097fb144964aa3d6b1400b47db36a2fc3a  data/features.parquet
+8baec652ae3c0db30d694b6a67597dc725711593bd404e18b0c01d06fd3910a6  data/split_v1.json

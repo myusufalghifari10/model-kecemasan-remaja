@@ -58,10 +58,11 @@ URUTAN_KOLOM = (
 )
 
 
-def muat_mentah() -> pd.DataFrame:
-    if not C.DATA_RAW.is_file():
-        _fail(f"tidak ada data mentah: {C.DATA_RAW} (arsip data, tidak ikut repo)")
-    df, _ = pyreadstat.read_sav(str(C.DATA_RAW))
+def muat_mentah(path: pathlib.Path | str = C.DATA_RAW) -> pd.DataFrame:
+    raw_path = pathlib.Path(path)
+    if not raw_path.is_file():
+        _fail(f"tidak ada data mentah: {raw_path} (arsip data, tidak ikut repo)")
+    df, _ = pyreadstat.read_sav(str(raw_path))
     if df.shape[0] != 306:
         _fail(f"data mentah berisi {df.shape[0]} baris, diharapkan 306")
     hilang = [c for c in ITEM_CE_MENTAH if c not in df.columns]
@@ -161,12 +162,14 @@ def _cetak_ringkas(df: pd.DataFrame, tujuan: str) -> None:
 
 def main() -> int:
     p = argparse.ArgumentParser(description="Bangun matriks fitur dari data mentah SPSS.")
+    p.add_argument("--input", default=str(C.DATA_RAW),
+                   help="path berkas data mentah .sav")
     p.add_argument("--output", default=str(C.DATA_FEATURES))
     p.add_argument("--check", action="store_true",
                    help="bandingkan hasil dengan matriks fitur yang sudah ada")
     a = p.parse_args()
 
-    raw = muat_mentah()
+    raw = muat_mentah(a.input)
     df = bangun(raw)
     tujuan = a.output
     if a.check:

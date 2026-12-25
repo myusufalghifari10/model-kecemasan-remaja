@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+title: "Model Prediksi Tingkat Kecemasan Remaja (SMK)"
+message: "If you use this software, please cite it using the metadata from this file."
+type: software
+authors:
+  - family-names: "Alghifari"
+    given-names: "Muhammad Yusuf"
+repository-code: "https://github.com/myusufalghifari10/model-kecemasan-remaja"
+license: MIT
+version: "1.0.0"
+date-released: "2026-12-25"
