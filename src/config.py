@@ -1,53 +1,62 @@
-"""Konfigurasi pusat: satu-satunya sumber kebenaran untuk nama kolom dan path.
+"""Konfigurasi pusat: membaca parameter deklaratif dari config.toml.
 
 Model: PLS1 (tulang punggung linier) + XGBoost pada residual, dengan bobot per bin
 skor kecemasan. Target `y_kontinu` adalah rata-rata 20 item kecemasan (skala 1-4).
 """
+from __future__ import annotations
+
+import tomllib
 from pathlib import Path
 
-# ---------- Path ----------
+# ---------- Path & loader ----------
 ROOT = Path(__file__).resolve().parent.parent
-DATA_RAW = ROOT / "data" / "raw" / "INPUT DATA  (1).sav"
-DATA_FEATURES = ROOT / "data" / "features.parquet"      # 306 x 82 (76 kolom input -> 88 setelah one-hot, + 6 kolom lain)
-DATA_SPLIT = ROOT / "data" / "split_v1.json"            # 238 latih / 68 uji (terkunci)
-CODEBOOK = ROOT / "docs" / "codebook.md"
+CONFIG_PATH = ROOT / "config.toml"
 
-# ---------- Reproducibility ----------
-RANDOM_SEED = 42
+with CONFIG_PATH.open("rb") as _fh:
+    CFG = tomllib.load(_fh)
+
+_PATHS = CFG["paths"]
+_MODEL = CFG["model"]
+_FEATURES = CFG["features"]
+_SYNTHETIC = CFG["synthetic"]
+
+DATA_RAW = ROOT / _PATHS["data_raw"]
+DATA_FEATURES = ROOT / _PATHS["data_features"]
+DATA_SPLIT = ROOT / _PATHS["data_split"]
+CODEBOOK = ROOT / _PATHS["codebook"]
+
+# ---------- Reproducibility & parameter model ----------
+RANDOM_SEED = int(_MODEL["random_seed"])
 BASE_XGB = {"random_state": RANDOM_SEED, "n_jobs": -1, "verbosity": 0}
 
+N_SPLITS = int(_MODEL["n_splits"])
+N_REPEATS = int(_MODEL["n_repeats"])
+N_BOOT = int(_MODEL["n_boot"])
+N_POP = int(_MODEL["n_pop"])
+PLS_COMPONENTS = int(_MODEL["pls_components"])
+WEIGHT_CAP = float(_MODEL["weight_cap"])
+OBJECTIVE = str(_MODEL["objective"])
+N_JOBS = int(_MODEL["n_jobs"])
+PEMILIHAN_BAG = tuple(int(i) for i in _MODEL["pemilihan_bag"])
+BIN_EDGES = [float(x) for x in _MODEL["bin_edges"]]
+KATEGORI_AMBANG = tuple(float(x) for x in _MODEL["kategori_ambang"])
+KATEGORI_LABEL = tuple(str(x) for x in _MODEL["kategori_label"])
+N_PENJELASAN = int(_MODEL["n_penjelasan"])
+SHA_V1 = str(_MODEL["sha_v1"])
+
 # ---------- Inventaris item (nama kolom persis seperti di data mentah) ----------
-# Item faktor tekanan psikososial (skala 1-5)
-FACTOR_ITEMS = {
-    "akademik": ["AKADEMIK1", "AKADEMIK2", "AKADEMIK3"],
-    "keluarga": ["KELUARGA1", "KELUARGA2", "KELUARGA3"],
-    "sosial": ["SOSIAL1", "SOSIAL2", "SOSIAL3"],
-    "ekonomi": ["EKONOMI1", "EKONOMI2", "EKONOMI3"],
-    "digital": ["DIGITAL1", "DIGITAL2", "DIGITAL3"],
-    "masadepan": ["MASADEPAN1", "MASADEPAN2", "MASADEPAN3"],
-}
+FACTOR_ITEMS = {k: list(v) for k, v in _FEATURES["factor_items"].items()}
+COPING_ITEMS = {f"COPING{i}" for i in range(1, int(_FEATURES["coping_count"]) + 1)}
+PERILAKU_ITEMS = [f"PERILAKU{i}" for i in range(1, int(_FEATURES["perilaku_count"]) + 1)]
+LINGKUNGAN_ITEMS = [f"LINGKUNGAN{i}" for i in range(1, int(_FEATURES["lingkungan_count"]) + 1)]
+REVERSE_ITEMS = list(_FEATURES["reverse_items"])
 
-# Strategi coping (skala 1-5)
-COPING_ITEMS = {f"COPING{i}" for i in range(1, 19)}
+# ---------- Target & fitur ----------
+TARGET_CONT = str(_FEATURES["target_cont"])
+NUMERIC_FEATURES = list(_FEATURES["numeric_features"])
+CATEGORICAL_FEATURES = list(_FEATURES["categorical_features"])
 
-# Perilaku sehat (skala 1-5)
-PERILAKU_ITEMS = [f"PERILAKU{i}" for i in range(1, 11)]
-
-# Dukungan lingkungan / MSPSS (skala 1-7)
-LINGKUNGAN_ITEMS = [f"LINGKUNGAN{i}" for i in range(1, 13)]
-
-# Item yang dibalik (6 - x) sebelum skor faktor dihitung.
-REVERSE_ITEMS = ["SOSIAL3"]
-
-# ---------- Target ----------
-TARGET_CONT = "y_kontinu"      # rata-rata 20 item kecemasan valid (1-4)
-
-# ---------- Skor faktor + demografi (dipakai untuk model pembanding) ----------
-NUMERIC_FEATURES = [
-    "f_akademik", "f_keluarga", "f_sosial", "f_ekonomi", "f_digital", "f_masadepan",
-    "f_perilaku_sehat",
-    "f_duk_keluarga", "f_duk_teman", "f_duk_orang_dekat",
-    "f_coping_adaptif", "f_coping_ekspresi", "f_coping_negatif",
-    "d_umur",
-]
-CATEGORICAL_FEATURES = ["d_jenis_kelamin", "d_jurusan", "d_tinggal_grup", "d_status_ortu"]
+# ---------- Data sintetis ----------
+SYNTHETIC_SEED = int(_SYNTHETIC["seed"])
+SYNTHETIC_N_ROWS = int(_SYNTHETIC["n_rows"])
+SYNTHETIC_BIN_COUNTS = [int(x) for x in _SYNTHETIC["bin_counts"]]

@@ -16,6 +16,7 @@ Deterministik: seluruh langkah memakai `config.RANDOM_SEED`.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -72,7 +73,22 @@ def cv_prediksi(df: pd.DataFrame, y: np.ndarray, params: dict, seed: int,
 
 
 def main() -> int:
-    df = pd.read_parquet(C.DATA_FEATURES).sort_values("row_id").reset_index(drop=True)
+    ap = argparse.ArgumentParser(
+        description="Angka pendukung laporan yang tidak dapat dihitung pembaca dari cv.json."
+    )
+    ap.add_argument("--features", default=str(C.DATA_FEATURES),
+                    help="path berkas features.parquet")
+    ap.add_argument("--raw", default=str(C.DATA_RAW),
+                    help="path berkas data mentah .sav")
+    ap.add_argument("--output", default=str(TUJUAN),
+                    help="path berkas keluaran JSON")
+    args = ap.parse_args()
+
+    features_path = Path(args.features)
+    raw_path = Path(args.raw)
+    output_path = Path(args.output)
+
+    df = pd.read_parquet(features_path).sort_values("row_id").reset_index(drop=True)
     y = df[C.TARGET_CONT].to_numpy(float)
     params = M.muat_params()
     hasil: dict = {"seed": C.RANDOM_SEED, "n": int(len(df))}
@@ -208,7 +224,7 @@ def main() -> int:
                                                              weights="quadratic")), 4)}
     # tanpa pembalikan: bangun ulang kolom item + f_sosial dari data mentah
     import pyreadstat
-    raw, _ = pyreadstat.read_sav(str(C.DATA_RAW))
+    raw, _ = pyreadstat.read_sav(str(raw_path))
     df2 = df.copy()
     mentah = raw["SOSIAL3"].to_numpy(float)
     df2["SOSIAL3"] = mentah
@@ -267,9 +283,9 @@ def main() -> int:
                    "hanya empat kolom dummy-nya yang dikeluarkan dari fitur.",
     }
 
-    TUJUAN.parent.mkdir(parents=True, exist_ok=True)
-    TUJUAN.write_text(json.dumps(hasil, indent=2, ensure_ascii=False) + "\n")
-    print(f"[uji_tambahan] ditulis ke {TUJUAN}")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(hasil, indent=2, ensure_ascii=False) + "\n")
+    print(f"[uji_tambahan] ditulis ke {output_path}")
     print(f"  MAE per ulangan : {[v['mae'] for v in per]}")
     print(f"  bag             : MAE {hasil['bag']['mae']} | RMSE {hasil['bag']['rmse']} | "
           f"QWK {hasil['bag']['qwk']}")
