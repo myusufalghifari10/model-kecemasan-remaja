@@ -1,5 +1,16 @@
 # Konfigurasi deklaratif pipeline Model Risiko Kecemasan Remaja
-# Dibaca oleh src/config.py, src/train.py, dan scripts/generate_synthetic.py.
+# Dibaca oleh src/config.py, src/train.py, scripts/generate_synthetic.py, dan reports/report.qmd.
+
+# Dataset aktif default: "synthetic" (publik, clean-clone) atau "real" (privat, lokal saja)
+dataset = "synthetic"
+
+[datasets.synthetic]
+raw = "outputs/reproduce_demo/synthetic_raw.sav"
+out_dir = "outputs/reproduce_demo"
+
+[datasets.real]
+raw = "data/raw/INPUT DATA  (1).sav"
+out_dir = "outputs/reproduce_real"
 
 [paths]
 data_raw = "data/raw/INPUT DATA  (1).sav"
