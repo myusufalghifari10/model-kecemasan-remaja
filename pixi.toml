@@ -1,6 +1,6 @@
 [workspace]
 name = "model-kecemasan-remaja"
-version = "1.0.0"
+version = "1.1.0"
 description = "Prediksi skor kecemasan siswa SMK (PLS1 + XGBoost residual) dengan reproduksi penuh pada data sintetis"
 authors = ["Muhammad Yusuf Alghifari <myusufalghifari10@gmail.com>"]
 channels = ["conda-forge"]
@@ -21,16 +21,19 @@ quarto = ">=1.9,<2"
 ipykernel = ">=6.29"
 nbclient = ">=0.10"
 nbformat = ">=5.10"
+papermill = ">=2.6,<3"
 pyyaml = ">=6.0,<7"
 
 [tasks]
 self-test = "python src/train.py --mode self-test"
 manifest-check = "python src/buat_manifest.py --check"
 clean-demo = "python -c \"import shutil; shutil.rmtree('outputs/reproduce_demo', ignore_errors=True)\""
+clean-real = "python -c \"import shutil; shutil.rmtree('outputs/reproduce_real', ignore_errors=True)\""
 lint-citation = "pixi exec cffconvert --validate"
 verify-real = "python scripts/verify_real.py --mode cross-build"
 verify-real-exact = "python scripts/verify_real.py --mode exact"
 
+# Jalur reproduksi publik (default): data sintetis -> outputs/reproduce_demo/
 demo-prep = "python -c \"from pathlib import Path; Path('outputs/reproduce_demo').mkdir(parents=True, exist_ok=True)\""
 demo-synthetic = { cmd = "python scripts/generate_synthetic.py --output outputs/reproduce_demo/synthetic_raw.sav", depends-on = ["demo-prep"] }
 demo-features = { cmd = "python src/build_features.py --input outputs/reproduce_demo/synthetic_raw.sav --output outputs/reproduce_demo/features.parquet", depends-on = ["demo-synthetic"] }
@@ -39,5 +42,18 @@ demo-final = { cmd = "python src/train.py --mode final --force --features output
 demo-regresi = { cmd = "python src/bandingkan_regresi.py --features outputs/reproduce_demo/features.parquet --cv-json outputs/reproduce_demo/cv.json --output outputs/reproduce_demo/perbandingan_regresi.json", depends-on = ["demo-final"] }
 demo-ambang = { cmd = "python src/uji_ambang.py --oof outputs/reproduce_demo/oof.csv --output outputs/reproduce_demo/uji_ambang.json", depends-on = ["demo-regresi"] }
 demo-tambahan = { cmd = "python src/uji_tambahan.py --features outputs/reproduce_demo/features.parquet --raw outputs/reproduce_demo/synthetic_raw.sav --output outputs/reproduce_demo/uji_tambahan.json", depends-on = ["demo-ambang"] }
-demo-report = { cmd = "python scripts/render_report.py", depends-on = ["demo-tambahan"] }
+demo-report = { cmd = "python scripts/render_report.py --dataset synthetic", depends-on = ["demo-tambahan"] }
 reproduce = { depends-on = ["demo-report"] }
+
+# Jalur reproduksi data asli privat (lokal saja): data/raw/*.sav -> outputs/reproduce_real/
+real-check-data = "python -c \"from pathlib import Path; import sys; p = Path('data/raw/INPUT DATA  (1).sav'); sys.exit(0 if p.is_file() else f'ERROR: data privat tidak ditemukan di {p} (reproduce-real khusus lokal; gunakan pixi run reproduce untuk data sintetis).')\""
+real-prep = { cmd = "python -c \"from pathlib import Path; Path('outputs/reproduce_real').mkdir(parents=True, exist_ok=True)\"", depends-on = ["real-check-data"] }
+real-features = { cmd = "python src/build_features.py --input \"data/raw/INPUT DATA  (1).sav\" --output outputs/reproduce_real/features.parquet", depends-on = ["real-prep"] }
+real-cv = { cmd = "python src/train.py --mode cv --features outputs/reproduce_real/features.parquet --out-dir outputs/reproduce_real", depends-on = ["real-features"] }
+real-final = { cmd = "python src/train.py --mode final --force --features outputs/reproduce_real/features.parquet --out-dir outputs/reproduce_real", depends-on = ["real-cv"] }
+real-regresi = { cmd = "python src/bandingkan_regresi.py --features outputs/reproduce_real/features.parquet --cv-json outputs/reproduce_real/cv.json --output outputs/reproduce_real/perbandingan_regresi.json", depends-on = ["real-final"] }
+real-ambang = { cmd = "python src/uji_ambang.py --oof outputs/reproduce_real/oof.csv --output outputs/reproduce_real/uji_ambang.json", depends-on = ["real-regresi"] }
+real-tambahan = { cmd = "python src/uji_tambahan.py --features outputs/reproduce_real/features.parquet --raw \"data/raw/INPUT DATA  (1).sav\" --output outputs/reproduce_real/uji_tambahan.json", depends-on = ["real-ambang"] }
+real-verify = { cmd = "python scripts/verify_real.py --mode cross-build --compare-only outputs/reproduce_real", depends-on = ["real-tambahan"] }
+real-report = { cmd = "python scripts/render_report.py --dataset real", depends-on = ["real-tambahan"] }
+reproduce-real = { depends-on = ["real-verify", "real-report"] }
