@@ -20,7 +20,7 @@ materi peneliti yang tidak diterbitkan; angka yang dikutip darinya dicatat di
 
 Dua tahap, keduanya dilatih **di dalam lipatan** pada data latih lipatan saja:
 
-1. **Tulang punggung linier**: `StandardScaler` + `PLSRegression(n_components=1)`.
+1. **Backbone linier**: `StandardScaler` + `PLSRegression(n_components=1)`.
    Satu komponen PLS adalah arah yang memaksimalkan kovarians dengan y: poros "distres
    umum" yang stabil pada 88 fitur Likert yang saling berkorelasi. Dengan begitu pohon
    hanya perlu mempelajari simpangannya, bukan memprediksi y dari nol.
