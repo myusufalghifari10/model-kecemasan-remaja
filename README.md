@@ -165,11 +165,12 @@ dari hasil clone karena artefak model sudah ikut repo. sha256 berkas privat dica
 
 ## Reproduksibilitas dengan Pixi
 
-Lingkungan terpin (Python 3.14, Quarto, Matplotlib, dan 8 pustaka numerik/ML dari `conda-forge`)
+Lingkungan terpin (Python 3.14, Quarto, Papermill, Matplotlib, dan 8 pustaka numerik/ML dari `conda-forge`)
 didefinisikan di `pixi.toml` dan dikunci di `pixi.lock` untuk `linux-64`, `osx-arm64`, `osx-64`,
-dan `win-64`. Seluruh parameter pipeline (seed, jumlah lipatan CV, ambang kategori, bobot bin,
-daftar fitur, dan ukuran data sintetis) diatur secara deklaratif di `config.toml`, dan checksum
-SHA-256 data mentah serta split terkunci dicatat di `metadata/checksums.sha256`.
+dan `win-64`. Seluruh parameter pipeline (termasuk switch `dataset = "synthetic"` vs `"real"`,
+seed, jumlah lipatan CV, ambang kategori, bobot bin, daftar fitur, dan ukuran data sintetis)
+diatur secara deklaratif di `config.toml`, dan checksum SHA-256 data mentah serta split
+terkunci dicatat di `metadata/checksums.sha256`.
 
 ```bash
 pixi install --locked       # pasang lingkungan sesuai pixi.lock
@@ -178,6 +179,8 @@ pixi run manifest-check     # cocokkan sha256 berkas publik dengan manifest.json
 pixi run reproduce          # jalankan pipeline penuh pada data sintetis + render laporan Quarto
 pixi run clean-demo         # hapus artefak sementara outputs/reproduce_demo/
 pixi run lint-citation      # validasi metadata CITATION.cff
+pixi run reproduce-real     # khusus lokal pemilik data: pipeline penuh + verifikasi + laporan data asli
+pixi run clean-real         # hapus artefak lokal outputs/reproduce_real/
 pixi run verify-real        # khusus lokal pemilik data: verifikasi ekivalensi data asli di /tmp
 ```
 
@@ -206,13 +209,19 @@ Berkas di `outputs/model/` disimpan sebagai ringkasan agregat beku dan artefak i
 data asli privat (yang tidak dapat dibagikan), sedangkan seluruh hasil eksekusi reproduksi
 publik ditulis ke `outputs/reproduce_demo/` sehingga `git status` tetap bersih.
 
-Catatan penting tentang reproduksi publik:
+Catatan penting tentang reproduksi publik dan privat:
 
 - Jalur reproduksi publik satu-satunya adalah data dummy sintetis dari
-  `scripts/generate_synthetic.py` (dipanggil oleh `pixi run reproduce`).
+  `scripts/generate_synthetic.py` (dipanggil oleh `pixi run reproduce`, output ke
+  `outputs/reproduce_demo/` dengan banner peringatan *Data sintetis* pada `report.html`).
 - Data sintetis tersebut **hanya** memverifikasi eksekusi pipeline komputasional dan
   penanganan skema kolom, **bukan** mereproduksi angka empiris data asli yang dilaporkan
   di `outputs/model/*.json` atau `outputs/model/per_bin.csv`.
+- Jalur simetris `pixi run reproduce-real` bersifat lokal saja untuk pemilik data privat:
+  menjalankan pipeline yang identik pada `data/raw/INPUT DATA  (1).sav` ke direktori
+  ter-gitignore `outputs/reproduce_real/`, memverifikasi ekivalensi terhadap `outputs/model/*`,
+  dan merender `reports/report.qmd` dengan parameter `-P dataset:real` menjadi
+  `outputs/reproduce_real/report.html` (dengan banner *Data asli privat: jangan dibagikan*).
 - `pixi run verify-real` bersifat lokal saja: apabila berkas privat di `data/raw/*.sav`
   tidak tersedia, perintah ini keluar dengan pesan skip tanpa mengubah `outputs/model/*`.
   Pada build `conda-forge` (Pixi), perbedaan OpenBLAS/GCC terhadap wheel PyPI asal
@@ -234,7 +243,7 @@ publik (no public data-request route) untuk repositori ini.
 Apabila Anda menggunakan kode atau pipeline ini, silakan kutip (cite) memakai metadata di
 `CITATION.cff`:
 
-> Alghifari, M. Y. (2026). *Model Prediksi Tingkat Kecemasan Remaja (SMK)* (v1.0.0).
+> Alghifari, M. Y. (2026). *Model Prediksi Tingkat Kecemasan Remaja (SMK)* (v1.1.0).
 > GitHub: https://github.com/myusufalghifari10/model-kecemasan-remaja
 
 ## Lisensi (License)
