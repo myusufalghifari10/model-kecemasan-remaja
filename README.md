@@ -152,11 +152,24 @@ outputs/model/uji_tambahan.json    angka pendukung laporan: per ulangan, bootstr
 data/split_v1.json      sidik jari pembagian data (sha 1d5f63efb7d61488), bukan dasar penilaian
 docs/codebook.md        definisi variabel, aturan pembersihan, asumsi yang perlu dikonfirmasi
 docs/Laporan-Model-Kecemasan-Remaja.docx   laporan teknis (20 halaman) untuk pembaca non-teknis
+reports/report.qmd      laporan literate Quarto terparameterisasi (dataset: synthetic / real)
+scripts/generate_synthetic.py   generator data dummy sintetis .sav untuk reproduksi publik
+scripts/render_report.py        perender report.qmd -> report.html (synthetic atau real)
+scripts/verify_real.py          verifikasi ekivalensi pipeline data asli (lokal pemilik data)
+metadata/checksums.sha256       sidik jari SHA-256 data mentah privat dan split_v1.json
+metadata/README.md              dokumentasi verifikasi checksum dan ketersediaan data
+config.toml             konfigurasi deklaratif pipeline (dataset, seed, CV, ambang, fitur)
+pixi.toml               definisi lingkungan & task reproduksi Pixi
+pixi.lock               kunci versi paket terpin (linux-64, osx-arm64, osx-64, win-64)
 requirements.txt        versi paket dipatok (termasuk pyreadstat untuk membaca .sav)
+.github/workflows/reproduce.yml alur CI GitHub Actions untuk uji reproduksi otomatis
+CITATION.cff            metadata sitasi standar CFF 1.2.0
+LICENSE                 lisensi terpisah (kode MIT, dokumentasi CC-BY-4.0, data privat)
 ```
 
-Tidak ikut repo (berisi jawaban per siswa atau data mentah): `data/raw/`,
-`data/features.parquet`, `outputs/model/oof.csv`, `outputs/model/prediksi*.csv`. Karena data
+Tidak ikut repo (berisi jawaban per siswa, data mentah, atau artefak hasil eksekusi lokal):
+`data/raw/`, `data/features.parquet`, `outputs/model/oof.csv`, `outputs/model/prediksi*.csv`,
+`outputs/reproduce_demo/`, dan `outputs/reproduce_real/`. Karena data
 mentah dan matriks fiturnya tidak ikut, `--mode cv`, `--mode test`, dan `--mode final` pada
 data asli hanya bisa dijalankan secara lokal oleh pemilik data yang memiliki `data/raw/*.sav`; dari situ
 `python src/build_features.py` membangun ulang matriks fiturnya. `--mode predict` tetap jalan
@@ -173,6 +186,8 @@ diatur secara deklaratif di `config.toml`, dan checksum SHA-256 data mentah sert
 terkunci dicatat di `metadata/checksums.sha256`.
 
 ```bash
+git clone https://github.com/myusufalghifari10/model-kecemasan-remaja.git
+cd model-kecemasan-remaja
 pixi install --locked       # pasang lingkungan sesuai pixi.lock
 pixi run self-test          # uji fungsi murni model
 pixi run manifest-check     # cocokkan sha256 berkas publik dengan manifest.json
@@ -218,7 +233,7 @@ Catatan penting tentang reproduksi publik dan privat:
   penanganan skema kolom, **bukan** mereproduksi angka empiris data asli yang dilaporkan
   di `outputs/model/*.json` atau `outputs/model/per_bin.csv`.
 - Jalur simetris `pixi run reproduce-real` bersifat lokal saja untuk pemilik data privat:
-  menjalankan pipeline yang identik pada `data/raw/INPUT DATA  (1).sav` ke direktori
+  menjalankan pipeline yang identik pada `data/raw/*.sav` ke direktori
   ter-gitignore `outputs/reproduce_real/`, memverifikasi ekivalensi terhadap `outputs/model/*`,
   dan merender `reports/report.qmd` dengan parameter `-P dataset:real` menjadi
   `outputs/reproduce_real/report.html` (dengan banner *Data asli privat: jangan dibagikan*).
