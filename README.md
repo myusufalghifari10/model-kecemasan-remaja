@@ -99,7 +99,7 @@ Skema kategori: empat tingkat, tiga ambang, sama dengan dokumen analisis sebelum
 
 > Ambang 1,75 / 2,50 / 3,25 **bukan** hasil pencarian pada data model: ketiganya
 > mereproduksi tabel kategori dokumen analisis sebelumnya secara persis (115 / 153 / 35 / 3),
-> dan kecocokan itu diperiksa `python src/uji_ambang.py`. Karena ambang tetap, angka kategori
+> dan kecocokan itu diperiksa `pixi run python src/uji_ambang.py`. Karena ambang tetap, angka kategori
 > tidak mengandung optimisme pemilihan ambang.
 > Harganya: kelas Sangat Tinggi hanya 3 siswa (recall 1 dari 3), kelas Tinggi 35 siswa
 > (recall 46%), dan prediksi memampat ke tengah (sebaran prediksi 102 / 166 / 37 / 1). Untuk
@@ -123,7 +123,10 @@ skor, negatif menurunkan. Ini menjelaskan model, bukan sebab-akibat; fitur yang 
 berkorelasi juga berbagi kredit secara arbitrer, jadi jangan menafsirkan selisih kecil
 antar item sebagai fakta.
 
-Keluaran `outputs/model/prediksi.csv`:
+Untuk memprediksi data baru (CSV dengan 76 kolom input: 72 numerik + 4 kategorik sesuai
+`data/features.parquet`, `row_id` opsional), jalankan
+`pixi run python src/train.py --mode predict --input siswa_baru.csv`.
+Keluaran default `outputs/model/prediksi.csv`:
 `row_id, skor, kategori, fitur_1, kontribusi_1, …, fitur_n, kontribusi_n`.
 
 ## Isi repo
@@ -161,7 +164,7 @@ metadata/README.md              dokumentasi verifikasi checksum dan ketersediaan
 config.toml             konfigurasi deklaratif pipeline (dataset, seed, CV, ambang, fitur)
 pixi.toml               definisi lingkungan & task reproduksi Pixi
 pixi.lock               kunci versi paket terpin (linux-64, osx-arm64, osx-64, win-64)
-requirements.txt        versi paket dipatok (termasuk pyreadstat untuk membaca .sav)
+requirements.txt        pin PyPI warisan (.venv asal); lingkungan utama memakai pixi.toml/pixi.lock
 .github/workflows/reproduce.yml alur CI GitHub Actions untuk uji reproduksi otomatis
 CITATION.cff            metadata sitasi standar CFF 1.2.0
 LICENSE                 lisensi terpisah (kode MIT, dokumentasi CC-BY-4.0, data privat)
@@ -172,7 +175,8 @@ Tidak ikut repo (berisi jawaban per siswa, data mentah, atau artefak hasil eksek
 `outputs/reproduce_demo/`, dan `outputs/reproduce_real/`. Karena data
 mentah dan matriks fiturnya tidak ikut, `--mode cv`, `--mode test`, dan `--mode final` pada
 data asli hanya bisa dijalankan secara lokal oleh pemilik data yang memiliki `data/raw/*.sav`; dari situ
-`python src/build_features.py` membangun ulang matriks fiturnya. `--mode predict` tetap jalan
+`pixi run python src/build_features.py` membangun ulang matriks fiturnya (atau jalankan alur penuh lewat
+`pixi run reproduce-real`). `--mode predict` tetap jalan
 dari hasil clone karena artefak model sudah ikut repo. sha256 berkas privat dicatat di
 `manifest.json`, jadi pemilik data bisa mencocokkan berkas yang dipakai di sini.
 
@@ -267,37 +271,6 @@ Apabila Anda menggunakan kode atau pipeline ini, silakan kutip (cite) memakai me
 - **Teks dan dokumentasi** (`README.md`, `docs/codebook.md`, `reports/report.qmd`): **CC-BY-4.0** (Creative Commons Attribution 4.0 International).
 - **Data survei privat**: **All rights reserved / restricted** (tidak didistribusikan dalam repositori ini dan tidak tercakup oleh lisensi MIT maupun CC-BY-4.0).
 
-## Menjalankan
-
-```bash
-python -m venv .venv && .venv/bin/pip install -r requirements.txt
-
-python src/build_features.py              # .sav -> data/features.parquet (butuh data mentah)
-python src/build_features.py --check      # buktikan hasilnya identik dengan berkas yang dipakai
-python src/train.py --mode check-split   # verifikasi split terkunci
-python src/train.py --mode self-test     # uji fungsi murni
-python src/train.py --mode cv            # CV 5x6 -> outputs/model/cv.json
-python src/train.py --mode final         # bag 6 model -> model_bag.joblib
-python src/train.py --mode predict --input siswa_baru.csv   # skor + label + alasan
-python src/bandingkan_regresi.py         # regresi 9 faktor, protokol sama -> JSON
-python src/buat_manifest.py              # sha256 + angka utama -> manifest.json
-python src/buat_manifest.py --check      # cocokkan berkas dengan manifest tersimpan
-python src/uji_ambang.py                 # verifikasi ambang 4 tingkat + metrik kategori (privat)
-python src/uji_tambahan.py               # angka pendukung laporan -> uji_tambahan.json (privat)
-```
-
-`--mode predict` membutuhkan CSV/parquet dengan 76 kolom input model (72 numerik + 4
-kategorikal) memakai nama kolom yang sama seperti `data/features.parquet`; kolom `row_id`
-opsional. Keluaran default `outputs/model/prediksi.csv`.
-
-Satu berkas bisa memuat berapa pun siswa: 5.000 siswa diproses dalam hitungan detik (bag 6
-model + kontribusi fitur untuk semuanya). Rincian fitur di layar hanya dicetak untuk 3
-siswa pertama supaya layar tidak penuh; seluruh siswa ada di berkas CSV keluaran.
-
-`--mode cv` dan `--mode final` membutuhkan `data/features.parquet` (306 × 82: 76 kolom
-input → 88 setelah one-hot, plus target) yang tidak disertakan karena memuat jawaban per
-siswa.
-
 ## Peta verifikasi
 
 Setiap angka yang dilaporkan bisa ditelusuri ke satu berkas, kecuali yang ditandai "di luar
@@ -306,20 +279,22 @@ tidak ikut repo.
 
 | Klaim | Bukti | Cara periksa |
 |---|---|---|
-| 306 siswa; 76 kolom input; target = rata-rata 20 item | `src/build_features.py` (privat: `features.parquet`) | `python src/build_features.py --check` |
+| 306 siswa; 76 kolom input; target = rata-rata 20 item | `src/build_features.py` (privat: `features.parquet`) | `pixi run python src/build_features.py --check` |
 | MAE CV 0,2165 [0,196; 0,237]; R² 0,6305; 68,3% kategori; QWK 0,647 | `outputs/model/cv.json` | baca JSON; hitung ulang `--mode cv` (privat) |
 | MAE in-sample bag 0,1288; R² 0,8502 | `outputs/model/produksi.json` | `--mode final` (privat) |
 | Error per bin; rincian per kategori | `outputs/model/per_bin.csv`, `cv.json → kategori` | baca berkas (privat untuk hitung ulang) |
 | Berkas split tidak berubah | `data/split_v1.json` + `SHA_V1` di `train.py` | `--mode check-split` (privat) |
 | 6 model produksi #8/#11/#17/#20/#24/#26 | `produksi.json → pemilihan_model`, `train.py → PEMILIHAN_BAG` | baca dua berkas |
-| Regresi 9 faktor: MAE CV 0,2469, R² 0,534 | `outputs/model/perbandingan_regresi.json` | `python src/bandingkan_regresi.py` (privat) |
-| Ambang 1,75/2,50/3,25: QWK 0,647, akurasi 68,3%; n 115/153/35/3 sama dengan dokumen sebelumnya; ambang tetap, jadi tidak ada uji bersarang ambang. `bias_prevalensi` di sana adalah selisih proporsi kelas, bukan `mean(y-pred)` seperti di Tabel 7 (`cv.json`) | `outputs/model/uji_ambang.json` | `python src/uji_ambang.py` (privat) |
-| MAE per ulangan 0,2158-0,2273 (rata-rata 0,2204); kalibrasi 0,93; CI QWK 0,574-0,710; varian SOSIAL3 0,2178/0,2192/0,2229; F(9,296) 42,86, adj. R2 0,553, VIF 1,12-1,71 | `outputs/model/uji_tambahan.json` | `python src/uji_tambahan.py` (privat) |
-| Angka ↔ berkas yang menghasilkannya | `outputs/model/manifest.json` | `python src/buat_manifest.py --check` |
+| Regresi 9 faktor: MAE CV 0,2469, R² 0,534 | `outputs/model/perbandingan_regresi.json` | `pixi run python src/bandingkan_regresi.py` (privat) |
+| Ambang 1,75/2,50/3,25: QWK 0,647, akurasi 68,3%; n 115/153/35/3 sama dengan dokumen sebelumnya; ambang tetap, jadi tidak ada uji bersarang ambang. `bias_prevalensi` di sana adalah selisih proporsi kelas, bukan `mean(y-pred)` seperti di Tabel 7 (`cv.json`) | `outputs/model/uji_ambang.json` | `pixi run python src/uji_ambang.py` (privat) |
+| MAE per ulangan 0,2158-0,2273 (rata-rata 0,2204); kalibrasi 0,93; CI QWK 0,574-0,710; varian SOSIAL3 0,2178/0,2192/0,2229; F(9,296) 42,86, adj. R2 0,553, VIF 1,12-1,71 | `outputs/model/uji_tambahan.json` | `pixi run python src/uji_tambahan.py` (privat) |
+| Angka ↔ berkas yang menghasilkannya | `outputs/model/manifest.json` | `pixi run manifest-check` |
 
 Tanpa data mentah, yang bisa diperiksa langsung dari hasil clone: seluruh angka di `cv.json`,
-`produksi.json`, `perbandingan_regresi.json`, `uji_ambang.json`, `manifest.json`, plus `--mode
-self-test` dan `--mode predict` pada CSV sendiri. Yang tidak bisa: menghitung ulang angkanya.
+`produksi.json`, `perbandingan_regresi.json`, `uji_ambang.json`, `uji_tambahan.json`, dan
+`manifest.json`, plus `pixi run self-test`, `pixi run reproduce` (data sintetis), dan
+`pixi run python src/train.py --mode predict` pada CSV sendiri. Yang tidak bisa: menghitung
+ulang angka empiris data asli.
 
 ## Catatan pembacaan
 
