@@ -182,7 +182,8 @@ dari hasil clone karena artefak model sudah ikut repo. sha256 berkas privat dica
 
 ## Reproduksibilitas dengan Pixi
 
-Lingkungan terpin (Python 3.14, Quarto, Papermill, Matplotlib, dan 8 pustaka numerik/ML dari `conda-forge`)
+Lingkungan terpin (Python 3.14, Quarto, dan toolchain Jupyter/Papermill dari `conda-forge`,
+serta 9 pustaka numerik/ML/visualisasi dari wheel PyPI terpin agar identik bit-for-bit dengan `.venv` asal)
 didefinisikan di `pixi.toml` dan dikunci di `pixi.lock` untuk `linux-64`, `osx-arm64`, `osx-64`,
 dan `win-64`. Seluruh parameter pipeline (termasuk switch `dataset = "synthetic"` vs `"real"`,
 seed, jumlah lipatan CV, ambang kategori, bobot bin, daftar fitur, dan ukuran data sintetis)
@@ -243,10 +244,10 @@ Catatan penting tentang reproduksi publik dan privat:
   `outputs/reproduce_real/report.html` (dengan banner *Data asli privat: jangan dibagikan*).
 - `pixi run verify-real` bersifat lokal saja: apabila berkas privat di `data/raw/*.sav`
   tidak tersedia, perintah ini keluar dengan pesan skip tanpa mengubah `outputs/model/*`.
-  Pada build `conda-forge` (Pixi), perbedaan OpenBLAS/GCC terhadap wheel PyPI asal
-  menghasilkan selisih floating-point kecil (`|delta MAE| ~ 0,00013`, OLS `<= 1e-14`),
-  sedangkan eksekusi di lingkungan `.venv` asal (`.venv/bin/python scripts/verify_real.py --mode exact`)
-  memverifikasi drift tepat `0.0` pada seluruh artefak.
+  Karena seluruh pustaka numerik/ML dipasang dari wheel PyPI terpin melalui `[pypi-dependencies]`
+  di `pixi.toml`, eksekusi `pixi run reproduce-real` dan `pixi run verify-real` memverifikasi
+  kesamaan eksak (`max_float_diff = 0.0`) pada seluruh 6 artefak di `outputs/model/*` tanpa
+  selisih floating-point (mode toleransi lintas-build tetap tersedia via `pixi run verify-real-cross-build`).
 
 ## Ketersediaan Data (Data Availability Statement)
 
