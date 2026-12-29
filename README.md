@@ -263,7 +263,7 @@ publik (no public data-request route) untuk repositori ini.
 Apabila Anda menggunakan kode atau pipeline ini, silakan kutip (cite) memakai metadata di
 `CITATION.cff`:
 
-> Alghifari, M. Y. (2026). *Model Prediksi Tingkat Kecemasan Remaja (SMK)* (v1.1.0).
+> Alghifari, M. Y. (2026). *Model Prediksi Tingkat Kecemasan Remaja (SMK)* (v1.1.1).
 > GitHub: https://github.com/myusufalghifari10/model-kecemasan-remaja
 
 ## Lisensi (License)
@@ -271,6 +271,12 @@ Apabila Anda menggunakan kode atau pipeline ini, silakan kutip (cite) memakai me
 - **Kode sumber**: **MIT License** (lihat berkas `LICENSE`, Copyright (c) 2026 Muhammad Yusuf Alghifari).
 - **Teks dan dokumentasi** (`README.md`, `docs/codebook.md`, `reports/report.qmd`): **CC-BY-4.0** (Creative Commons Attribution 4.0 International).
 - **Data survei privat**: **All rights reserved / restricted** (tidak didistribusikan dalam repositori ini dan tidak tercakup oleh lisensi MIT maupun CC-BY-4.0).
+
+## Kontak (Contact)
+
+Muhammad Yusuf Alghifari (<myusufalghifari10@gmail.com>). Pertanyaan, saran, atau laporan
+masalah terkait kode dan reproduksi dapat diajukan melalui
+[GitHub Issues](https://github.com/myusufalghifari10/model-kecemasan-remaja/issues).
 
 ## Peta verifikasi
 

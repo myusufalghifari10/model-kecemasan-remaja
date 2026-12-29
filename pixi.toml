@@ -1,6 +1,6 @@
 [workspace]
 name = "model-kecemasan-remaja"
-version = "1.1.0"
+version = "1.1.1"
 description = "Prediksi skor kecemasan siswa SMK (PLS1 + XGBoost residual) dengan reproduksi penuh pada data sintetis"
 authors = ["Muhammad Yusuf Alghifari <myusufalghifari10@gmail.com>"]
 channels = ["conda-forge"]
